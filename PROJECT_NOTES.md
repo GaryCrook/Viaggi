@@ -138,6 +138,14 @@ Still open:
 - Porting notes: JavaScript's Math.round, stable sort and Map insertion order are reproduced (`jsRound`, `stableSorted`, `OrderedMap`); storm and closure times are rounded up to whole milliseconds; untimed games get no time bonus in the score (the JS gives Infinity).
 - The invented flight network (`CARRIERS` model) was not ported; Swift uses the real route list only.
 
+### iPhone Duo (29 November 2026)
+Gary now has the iPhone Duo (foldable: 5.4-inch outer screen, about 466 x 678 points; 7.6-inch inner screen, about 951 x 669 points held open sideways in the Xcode 27.1 simulator, which may not match hardware). The web version now has: safe-area padding for corners, Dynamic Island and home bar; a "paperback" layout when opened sideways (map on the left page, board on the right, dialogs on the right page so nothing sits on the fold); and the Viewport Segments media query, used if the browser reports the fold. Outer screen and inner screen held upright use the existing phone layout. Tested only by resizing a browser, not on the device. For the native app: link against the iOS 27 SDK so it is resizable (apps built with older SDKs are letterboxed), and use size classes (outer compact width, inner regular width).
+
+### Travel agent and travel diary (29 November 2026)
+Gary chose these from the "latest Claude models" suggestions, with the rule: no Claude calls during play; use iOS 27's on-device capabilities where possible.
+- **Travel agent** (`src/agent.js`): a button above the board opens a chat; the game is paused while it is open (the clock never moves without an action, and the dialog blocks the board). Answers come only from the game's own planner, so it cannot suggest routes that do not exist: ways to a city (fastest, cheapest, best value), whether you can still make it home in time and in what order, where you can sleep on board, the news, and money left. Questions are matched by keywords and city names, with suggestion chips. Not offered in training. In the iOS app: Apple's on-device Foundation Models can understand free-form questions and call these same functions as tools.
+- **Travel diary** (`src/diary.js`): the game records the story of each journey (departures, runs, misses, diversions, stamps with their postcard facts, hotels, news, the ending) and writes a day-by-day diary from templates with varied wording. "Read your travel diary" on the end screen; the last ten are kept under My passport. In the iOS app: the on-device model can polish the same notes into freer prose, with the templates as the fallback.
+
 ### Next steps (Phase 2 onwards)
 1. Create the Xcode app project (`ios/Viaggi`), universal, using the ViaggiKit package.
 2. Screens: map with MapKit (pins, route map, travel animation), departure board, passport and stamps, clock faces, modals (night, missed, left without stamp, out of money, end), splash and training coach. iPad: map and board side by side; iPhone: stacked.

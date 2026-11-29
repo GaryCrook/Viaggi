@@ -536,3 +536,65 @@ p.fire { margin: 0 0 10px !important; }
 .notyet { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 20px !important; }
 .notyet small { width: 100%; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
 .notyet span { filter: grayscale(.85); opacity: .6; }
+
+/* ---------- iPhone Duo and other foldables ---------- */
+/* Keep the HUD, panel and buttons clear of rounded corners, the Dynamic Island and the home bar. */
+#hud { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); }
+#panel { padding-bottom: env(safe-area-inset-bottom); padding-right: env(safe-area-inset-right); }
+.startbar { padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 8px)); }
+@media (max-width: 800px) {
+  #hud { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
+}
+
+/* Opened like a paperback (inner screen held sideways): map on the left page, board on the
+   right page, so nothing important sits on the fold. Dialogs open on the right page. */
+@media (min-width: 801px) and (max-width: 1100px) and (max-height: 760px) and (min-aspect-ratio: 5/4) {
+  #app { grid-template-columns: 1fr 1fr; }
+  #panel { overflow-y: auto; }
+  .board { flex: none; }
+  .rows { overflow: visible; }
+  .where { padding-top: 10px; }
+  .where h1 { font-size: 28px; }
+  .clock { width: 70px; }
+  .clock svg { width: 58px; height: 58px; }
+  .clock b { font-size: 16px; }
+  #modal { place-items: center end; padding: 12px 12px 12px 0; }
+  .sheet { width: calc(50vw - 24px); max-width: 560px; }
+  #caption { right: 14px; }
+  #toasts { max-width: calc(50vw - 28px); }
+}
+
+/* Where the browser reports the fold itself (the Viewport Segments API), split exactly at it. */
+@media (horizontal-viewport-segments: 2) {
+  #app { grid-template-columns: env(viewport-segment-width 0 0, 1fr) env(viewport-segment-width 1 0, 1fr);
+         column-gap: calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px)); }
+  #panel { overflow-y: auto; }
+  .board { flex: none; }
+  .rows { overflow: visible; }
+  #modal { place-items: center end; padding: 12px 12px 12px 0; }
+  .sheet { width: calc(env(viewport-segment-width 1 0, 50vw) - 24px); max-width: 560px; }
+}
+
+/* ---------- Travel agent ---------- */
+.agentbtn { display: flex; align-items: baseline; gap: 10px; width: calc(100% - 36px); margin: 0 18px 14px; padding: 9px 14px; text-align: left; background: #eef4f8; border: 1px solid #c7d8e4; border-radius: 12px; }
+.agentbtn b { font-size: 14px; }
+.agentbtn small { color: var(--ink-2); font-size: 12px; }
+.agenthead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.paused { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9b3015; background: #f6dcd2; padding: 4px 9px; border-radius: 99px; }
+.chat { max-height: 46dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin: 10px 0; padding: 4px 2px; }
+.msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; }
+.msg.agent { background: var(--card); border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 4px; }
+.msg.you { background: var(--ink); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.msg .btn { display: block; margin-top: 8px; font-size: 13px; padding: 7px 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip { font-size: 12.5px; padding: 6px 10px; border-radius: 99px; background: #fff; border: 1px solid var(--line); color: var(--ink); }
+.chip:hover { border-color: var(--ink); }
+.askrow { display: flex; gap: 8px; margin-bottom: 12px; }
+.askrow input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+
+/* ---------- Travel diary ---------- */
+.diary { background: #fbf6e8 repeating-linear-gradient(0deg, transparent 0 29px, rgb(31 63 143 / .12) 29px 30px); border: 1px solid #e3d6b8; border-radius: 6px 12px 12px 6px; box-shadow: inset 10px 0 12px -10px rgb(0 0 0 / .3); padding: 18px 20px 10px 30px; margin-bottom: 14px; font-family: Georgia, 'Times New Roman', serif; }
+.diary h2 { font-family: var(--serif); margin: 0; }
+.diarydate { margin: 0 0 6px !important; font-style: italic; font-size: 13px !important; }
+.diary h3 { font-size: 14px; letter-spacing: .04em; color: #a3262a; margin: 14px 0 4px; font-family: var(--sans); }
+.diary p { margin: 0 0 6px !important; font-size: 15.5px !important; line-height: 1.75 !important; color: #23262b !important; font-style: italic; }

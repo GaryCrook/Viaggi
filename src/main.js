@@ -8,6 +8,8 @@ import { createWorld, MODES, inSeason } from './engine/world.js';
 import * as G from './engine/game.js';
 import { legStatus } from './engine/events.js';
 import { sfx } from './sfx.js';
+import { buildDiary, diaryText } from './diary.js';
+import * as Agent from './agent.js';
 import { FEATS, loadJournal, saveJournal, earn, recordStamp, countries, dayKey, streak, recordDaily } from './journal.js';
 import { routeOptions } from './engine/planner.js';
 import { arc, hash, local, distKm, fmtTime, fmtDay, fmtDur, MIN } from './engine/util.js';
@@ -37,6 +39,12 @@ const clockPill = (t) => (g.challenge.untimed
   : ['Time left', fmtDur((g.deadline - t) / MIN), (g.deadline - t) / MIN < 8 * 60]);
 
 const ALL_CHALLENGES = [dailyChallenge(createWorld(EUROPE)), ...CHALLENGES];
+
+// If the game has been left open past midnight, today's journey changes too.
+function freshDaily() {
+  const now = new Date(), key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  if (ALL_CHALLENGES[0].key !== key) ALL_CHALLENGES[0] = dailyChallenge(createWorld(EUROPE), now);
+}
 
 let world, g, map, popup;
 let journal = loadJournal();
@@ -565,6 +573,7 @@ function renderPanel() {
         <small>Hotel ${money(G.hotelCost(g).total)} · wake at 06:00</small>
       </button>
     </div>
+    ${g.challenge.training ? '' : '<button class="agentbtn" data-act="agent"><b>🧳 Ask the travel agent</b><small>The game pauses while you ask</small></button>'}
     ${renderBoard()}
     <div class="foot"><button data-act="log">Journey log</button><button data-act="menu">End journey</button></div>`;
   setClock(tz, g.clock);
@@ -714,7 +723,7 @@ function flipBoard() {
 
 // ------------------------------------------------------------------ modals
 
-const SHEETS = { mypassport: myPassportSheet, archive: archiveSheet, leaving: leavingSheet, left: leftSheet, clocks: clocksSheet, missed: missedSheet, times: timesSheet, splash: splashSheet, menu: menuSheet, start: startSheet, tickets: ticketSheet, night: nightSheet, stamp: stampSheet, passport: passportSheet, end: endSheet, log: logSheet };
+const SHEETS = { agent: agentSheet, diary: diarySheet, mypassport: myPassportSheet, archive: archiveSheet, leaving: leavingSheet, left: leftSheet, clocks: clocksSheet, missed: missedSheet, times: timesSheet, splash: splashSheet, menu: menuSheet, start: startSheet, tickets: ticketSheet, night: nightSheet, stamp: stampSheet, passport: passportSheet, end: endSheet, log: logSheet };
 
 function renderModal() {
   const el = $('modal');
@@ -822,6 +831,8 @@ function myPassportSheet() {
     ${countryRows ? `<ul class="countries">${countryRows}</ul>` : ''}
     ${notYet ? `<p class="notyet"><small>Still to visit</small>${notYet}</p>` : ''}
     ${pages || '<p>No stamps yet. Every stamp you collect on any journey is kept here.</p>'}
+    ${(journal.diaries || []).length ? `<h3 class="how">Travel diaries</h3><ul class="archive">${journal.diaries.map((d, i) =>
+      `<li><span>${esc(d.journey)}</span><small>${fmtDay(d.tz, d.ended)}</small><button class="btn ghost" data-act="olddiary" data-id="${i}">Read</button></li>`).join('')}</ul>` : ''}
     <p class="credit">Kept on this device.</p>
     <div class="row-btns"><button class="btn" data-act="${g && !g.over ? 'close' : 'journeys'}">${g && !g.over ? 'Back to the journey' : 'Back'}</button></div>`;
 }
@@ -841,6 +852,32 @@ function archiveSheet() {
     <p class="fire">${streakLine()}</p>
     <ul class="archive">${rows}</ul>
     <div class="row-btns"><button class="btn" data-act="journeys">Back</button></div>`;
+}
+
+// ------------------------------------------------------------------ travel agent and diary
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+function agentSheet() {
+  const chat = ui.chat.map((m) => `<div class="msg ${m.who}">${esc(m.text).replace(/\n/g, '<br>')}
+    ${(m.actions || []).map((a) => `<button class="btn ghost" data-act="${a.act}" data-id="${a.id}">${esc(a.label)}</button>`).join('')}</div>`).join('');
+  const chips = Agent.suggestions(g).map((q) => `<button class="chip" data-act="ask" data-id="${esc(q)}">${esc(q)}</button>`).join('');
+  return `<div class="agenthead"><h2>🧳 Travel agent</h2><span class="paused">⏸ Game paused</span></div>
+    <div class="chat" id="chat">${chat}</div>
+    <div class="chips">${chips}</div>
+    <div class="askrow"><input id="askbox" placeholder="Ask about a city, the cheapest way, getting home…" autocomplete="off" enterkeyhint="send">
+      <button class="btn" data-act="ask">Ask</button></div>
+    <div class="row-btns"><button class="btn" data-act="close">Back to the game</button></div>`;
+}
+
+let diaryView = null;
+
+function diarySheet() {
+  const d = diaryView;
+  const days = buildDiary(d.story, { cityName: (id) => cityById(id).name, postcards: POSTCARDS });
+  return `<div class="diary"><h2>${esc(d.journey)}</h2><p class="diarydate">A travel diary</p>
+    ${days.map((day) => `<h3>${day.title}</h3>${day.lines.map((l) => `<p>${esc(l)}</p>`).join('')}`).join('')}</div>
+    <div class="row-btns"><button class="btn ghost" data-act="copydiary">Copy diary</button><button class="btn" data-act="closediary">Done</button></div>`;
 }
 
 function menuSheet() {
@@ -1128,6 +1165,7 @@ function freeEndSheet() {
     ${list.length ? `<h3 class="how">Best times</h3><ol class="times">${timeRows(list, ui.saved)}</ol>` : ''}
     <div class="page grid small">${G.stampCities(g).map((id) => stampHTML(id)).join('')}</div>
     ${newInPassport()}
+    <button class="btn ghost wide" data-act="diary">📖 Read your travel diary</button>
     <ul class="log">${logItems()}</ul>
     <div class="row-btns"><button class="btn" data-act="again">Play again</button></div>`;
 }
@@ -1156,11 +1194,12 @@ function endSheet() {
     <div class="facts">
       <div><small>Time</small><b>${fmtDur(s.hours * 60)}</b></div>
       <div><small>Spent</small><b>${money(s.spent)}</b></div>
-      <div><small>${best ? 'Today’s best' : 'Nights'}</small><b>${best ? best.points : g.nights}</b></div>
+      <div><small>${best ? (today ? 'Today’s best' : 'Best for this day') : 'Nights'}</small><b>${best ? best.points : g.nights}</b></div>
     </div>
     <div class="page grid small">${G.stampCities(g).map((id) => stampHTML(id)).join('')}</div>
     ${newInPassport()}
     <ul class="log">${logItems()}</ul>
+    <button class="btn ghost wide" data-act="diary">📖 Read your travel diary</button>
     <div class="row-btns">
       <button class="btn ghost" data-act="share">Copy result</button>
       <button class="btn" data-act="again">${ch.training ? 'Choose a journey' : 'Play again'}</button>
@@ -1202,6 +1241,12 @@ function journalLeg(row, out) {
   saveJournal(journal);
 }
 
+// The story of the journey, as it happens, for the travel diary.
+function story(e) {
+  if (!g) return;
+  g.story = [...(g.story || []), { tz: G.here(g).tz, t: g.clock, ...e }];
+}
+
 // Called once when a journey ends, whatever the outcome.
 function journalEnd() {
   if (g.journaled) return;
@@ -1212,6 +1257,11 @@ function journalEnd() {
   if (s.won) t.wins++;
   if (s.won && s.stars === 3 && !ch.untimed) feat('fullhouse');
   if (s.won && g.spent <= ch.budget * 0.6) feat('shoestring');
+  const home = world.cities.get(ch.home);
+  story({ type: 'end', t: g.clock, city: g.city, over: g.over, hours: s.hours, left: G.remaining(g),
+    stamps: ch.targets.filter((c) => g.collected.includes(c)).length, targets: ch.targets.length });
+  // Keep the last ten diaries in the passport.
+  journal.diaries = [{ journey: ch.name, ended: g.clock, tz: home.tz, story: g.story }, ...(journal.diaries || [])].slice(0, 10);
   if (ch.key && !ch.untimed) {
     const before = streak(journal).current;
     recordDaily(journal, ch.key, { won: s.won, points: s.points, stars: s.stars, hours: s.hours, spent: s.spent, onDay: ch.key === dayKey(new Date()) });
@@ -1234,7 +1284,7 @@ function afterMove(notes = [], modal = null) {
   if (g.over) $('toasts').innerHTML = '';
   else notes.forEach((n) => toast(n));
   const all = G.news(g);
-  if (!g.over) all.slice(ui.seenNews).forEach((e) => toast(e.text, 'news'));
+  if (!g.over) all.slice(ui.seenNews).forEach((e) => { toast(e.text, 'news'); story({ type: 'news', text: e.text }); });
   ui.seenNews = all.length;
   ui.open = null; ui.peek = null; ui.routes = null; ui.busy = false; ui.flip = true;
   popup?.remove();
@@ -1254,8 +1304,9 @@ function start(base = ALL_CHALLENGES.find((c) => c.id === ui.challenge)) {
   // With no time limit everyone gets the same disruption, so times can be compared.
   g = G.newGame(world, ch, params.get('seed') || (free ? `free-${timesKey(ch)}` : ch.seed) || undefined);
   $('toasts').innerHTML = '';
-  Object.assign(ui, { open: null, filter: 'all', peek: null, busy: false, modal: 'tickets', seenNews: 0, keep: [0], coach: null, saved: null });
+  Object.assign(ui, { open: null, filter: 'all', peek: null, busy: false, modal: 'tickets', seenNews: 0, keep: [0], coach: null, saved: null, chat: [] });
   if (free) {
+    story({ type: 'start', city: g.city, budget: ch.budget, targets: ch.targets.length });
     afterMove([`${fmtDay(G.here(g).tz, g.clock)}, 08:00. ${ch.targets.length} stamps, ${money(ch.budget)}, no time limit. Fastest home wins.`]);
     return;
   }
@@ -1268,12 +1319,14 @@ function startTraining() {
   showNetwork();
   g = G.newGame(world, TRAINING, TRAINING.seed);
   $('toasts').innerHTML = '';
-  Object.assign(ui, { open: null, filter: 'all', peek: null, busy: false, seenNews: 0, keep: [], coach: { intro: true, routes: false } });
+  Object.assign(ui, { open: null, filter: 'all', peek: null, busy: false, seenNews: 0, keep: [], coach: { intro: true, routes: false }, chat: [] });
+  story({ type: 'start', city: g.city, budget: TRAINING.budget, targets: TRAINING.targets.length });
   afterMove();
 }
 
 function depart() {
   const ch = g.challenge;
+  story({ type: 'start', city: g.city, budget: ch.budget, targets: ch.targets.length });
   g.tickets = ui.keep.map((i) => g.offer[i]);
   afterMove([`${fmtDay(G.here(g).tz, g.clock)}, 08:00. ${ch.targets.length} stamps, ${ch.hours} hours, ${money(ch.budget)}. Go!`]);
 }
@@ -1293,6 +1346,7 @@ async function go(legId, flex = false, credit = 0, confirmed = false) {
   sfx.unlock();
   ui.modal = null;
   if (!G.runSucceeds(g, row)) {
+    story({ type: 'missed', t: row.dep, to: row.leg.to, no: row.leg.no, fare: row.leg.fare, flex });
     const out = G.book(g, row, { flex });
     // Flexible: line up the next departure you can comfortably make; if there is none, refund.
     const next = flex ? G.board(g).find((r) => r.leg.to === row.leg.to && r.bookable && r.total - out.credit <= G.remaining(g)) : null;
@@ -1307,7 +1361,11 @@ async function go(legId, flex = false, credit = 0, confirmed = false) {
   map.fitBounds(new maplibregl.LngLatBounds([from.lon, from.lat], [from.lon, from.lat]).extend([to.lon, to.lat]),
     { padding: 90, maxZoom: 6, duration: 500 });
   await travel(from, to, row);
+  const leaving = g.city;
+  story({ type: 'leg', t: row.dep, arr: row.arr, to: to.id, toTz: to.tz, planned: row.leg.to, diverted: !!row.divertTo, mode: row.leg.mode,
+    carrier: row.leg.carrier, no: row.leg.no, durMin: row.leg.durMin, berth: row.leg.berth, sleeper: row.leg.sleeper, tight: !!row.tight, rebooked: credit > 0 });
   const out = G.book(g, row, { flex, credit });
+  if (out.skipped) story({ type: 'left', t: row.dep, city: leaving });
   journalLeg(row, out);
   ui.left = out.skipped;
   afterMove(out.notes, out.skipped && !gentle() ? 'left' : null);
@@ -1325,11 +1383,32 @@ const actions = {
   },
   keep: (i) => { i = +i; ui.keep = ui.keep.includes(i) ? ui.keep.filter((x) => x !== i) : [...ui.keep, i].sort(); },
   depart,
-  again: () => { g = null; ui.modal = 'start'; popup?.remove(); $('toasts').innerHTML = ''; },
+  again: () => { freshDaily(); g = null; ui.modal = 'start'; popup?.remove(); $('toasts').innerHTML = ''; },
   open: (id) => { ui.open = ui.open === id ? null : id; },
   filter: (id) => { ui.filter = id; ui.open = null; ui.routes = null; ui.flip = true; popup?.remove(); if (id === 'routes' && ui.coach) ui.coach.routes = true; },
   routesfrom: (id) => { popup?.remove(); ui.filter = 'routes'; ui.open = null; ui.flip = true; ui.routes = id === g.city ? null : id; },
   train: startTraining,
+  agent: () => {
+    popup?.remove();
+    if (!ui.chat?.length) ui.chat = [{ who: 'agent', text: Agent.greeting(g) }];
+    ui.modal = 'agent'; ui.chatScroll = true;
+  },
+  ask: (q) => {
+    const question = (q ?? $('askbox')?.value ?? '').trim();
+    if (!question) return;
+    const a = Agent.answer(g, question);
+    ui.chat = [...ui.chat, { who: 'you', text: question }, { who: 'agent', text: a.text, actions: a.actions }];
+    ui.chatScroll = true;
+  },
+  agentroutes: (id) => { ui.modal = null; ui.filter = 'routes'; ui.open = null; ui.flip = true; ui.routes = id === g.city ? null : id; },
+  diary: () => { diaryView = { journey: g.challenge.name, story: g.story || [] }; ui.back = ui.modal; ui.modal = 'diary'; },
+  olddiary: (i) => { diaryView = journal.diaries[+i]; ui.back = 'mypassport'; ui.modal = 'diary'; },
+  closediary: () => { ui.modal = ui.back || null; },
+  copydiary: async (_, el) => {
+    const days = buildDiary(diaryView.story, { cityName: (id) => cityById(id).name, postcards: POSTCARDS });
+    try { await navigator.clipboard.writeText(diaryText(diaryView.journey, days)); el.textContent = 'Copied ✓'; }
+    catch { el.textContent = 'Copy not allowed here'; }
+  },
   clocks: () => { ui.modal = 'clocks'; },
   clockstyle: (id) => { store.set('tg-clock', id); },
   noroutes: () => { ui.routes = 'none'; },
@@ -1342,7 +1421,7 @@ const actions = {
     ui.saved = { name, mins: Math.round(s.hours * 60), spent: s.spent, at: Date.now() };
     addTime(g.challenge, ui.saved);
   },
-  journeys: () => { ui.modal = 'start'; },
+  journeys: () => { freshDaily(); ui.modal = 'start'; },
   help: () => { ui.modal = 'splash'; },
   coachnext: () => { ui.coach.intro = false; },
   go: (id) => go(id),
@@ -1353,11 +1432,12 @@ const actions = {
   visit: () => {
     ui.stamped = g.city;
     const at = g.clock, notes = G.visit(g);
+    story({ type: 'stamp', t: at, city: ui.stamped, count: g.collected.length, jam: notes.length > 0 });
     journalStamp(ui.stamped, at);
     afterMove(notes, 'stamp');
   },
   night: () => { ui.modal = 'night'; },
-  sleep: () => { const c = G.here(g); G.sleep(g); afterMove([`Good morning from ${c.name}. It is 06:00.`]); },
+  sleep: () => { const c = G.here(g), cost = G.hotelCost(g).total; if (cost <= G.remaining(g)) story({ type: 'hotel', city: c.id, cost }); G.sleep(g); afterMove([`Good morning from ${c.name}. It is 06:00.`]); },
   peek: (id) => { if (G.usePeek(g, id)) { ui.peek = id; ui.pinned = id; ui.open = null; ui.flip = true; popup?.remove(); } },
   unpeek: () => { ui.peek = null; ui.open = null; ui.flip = true; },
   passport: () => { ui.modal = 'passport'; },
@@ -1371,7 +1451,7 @@ const actions = {
   },
 };
 
-const SELF_RENDERING = ['start', 'playday', 'train', 'depart', 'go', 'goflex', 'rebook', 'leaveanyway', 'visit', 'sleep', 'share'];
+const SELF_RENDERING = ['copydiary', 'start', 'playday', 'train', 'depart', 'go', 'goflex', 'rebook', 'leaveanyway', 'visit', 'sleep', 'share'];
 
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
@@ -1379,8 +1459,14 @@ document.addEventListener('click', async (e) => {
   const act = el.dataset.act;
   await actions[act](el.dataset.id, el);
   if (!SELF_RENDERING.includes(act)) render();
-  if (['filter', 'routesfrom', 'noroutes'].includes(act) && g && !g.over) { if (routeCity()) fitRoutes(); else frame(); }
+  if (['filter', 'routesfrom', 'noroutes', 'agentroutes'].includes(act) && g && !g.over) { if (routeCity()) fitRoutes(); else frame(); }
+  if (ui.chatScroll && ui.modal === 'agent') { ui.chatScroll = false; const c = $('chat'); if (c) c.scrollTop = c.scrollHeight; $('askbox')?.focus(); }
   if (act === 'open') scrollToOpen();
+});
+
+// Pressing Enter in the travel agent's question box asks the question.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.id === 'askbox') document.querySelector('.askrow [data-act=ask]')?.click();
 });
 
 initMap();
