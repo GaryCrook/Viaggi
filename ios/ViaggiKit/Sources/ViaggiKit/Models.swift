@@ -78,7 +78,9 @@ public struct ChallengeFile: Codable { public let challenges: [Challenge]; publi
 /// Loads the bundled data files.
 public enum GameData {
     public static func load<T: Decodable>(_ name: String, as type: T.Type = T.self) throws -> T {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Resources") else {
+        // Data files are processed into the root of the package's resource bundle.
+        // (A folder named "Resources" inside an iOS bundle breaks code signing.)
+        guard let url = Bundle.module.url(forResource: name, withExtension: "json") else {
             throw CocoaError(.fileNoSuchFile)
         }
         return try JSONDecoder().decode(T.self, from: Data(contentsOf: url))

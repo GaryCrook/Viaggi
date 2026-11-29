@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "ViaggiKit", targets: ["ViaggiKit"])],
     targets: [
-        .target(name: "ViaggiKit", resources: [.copy("Resources")]),
+        .target(name: "ViaggiKit", resources: [.process("Resources")]),
         .testTarget(name: "ViaggiKitTests", dependencies: ["ViaggiKit"], resources: [.copy("Fixtures")]),
     ],
     swiftLanguageModes: [.v5]

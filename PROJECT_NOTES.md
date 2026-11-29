@@ -146,8 +146,18 @@ Gary chose these from the "latest Claude models" suggestions, with the rule: no 
 - **Travel agent** (`src/agent.js`): a button above the board opens a chat; the game is paused while it is open (the clock never moves without an action, and the dialog blocks the board). Answers come only from the game's own planner, so it cannot suggest routes that do not exist: ways to a city (fastest, cheapest, best value), whether you can still make it home in time and in what order, where you can sleep on board, the news, and money left. Questions are matched by keywords and city names, with suggestion chips. Not offered in training. In the iOS app: Apple's on-device Foundation Models can understand free-form questions and call these same functions as tools.
 - **Travel diary** (`src/diary.js`): the game records the story of each journey (departures, runs, misses, diversions, stamps with their postcard facts, hotels, news, the ending) and writes a day-by-day diary from templates with varied wording. "Read your travel diary" on the end screen; the last ten are kept under My passport. In the iOS app: the on-device model can polish the same notes into freer prose, with the templates as the fallback.
 
+### Native app, first playable build (29 November 2026)
+Gary asked for a native app tested through TestFlight, for iPad and iPhone Duo, in place of the web link.
+- `ios/Viaggi/Viaggi.xcodeproj`: SwiftUI, iOS 27 deployment target (needed so the Duo gets a resizable app), iPhone and iPad, bundle `com.garycrook.Viaggi`, team A6YZUQQ7BF, linked to the local `ios/ViaggiKit` package. The Viaggi folder is synchronised, so new Swift files there are included automatically.
+- Screens: home (training button, journeys by air and by rail and sail), game (MapKit map with pins, route lines, a plane or train that crosses the map during a time-lapse, HUD with time, budget, stamps and menu), panel (news, place, station clock, passport strip, stamp and hotel buttons, departure board with tap-to-open options and Go or Run buttons), and sheets for stamp, night, missed, left without stamp, menu and end. Wide screens (iPad landscape, Duo open) put map and panel side by side; otherwise they are stacked.
+- Tested on the iPad Air 13-inch simulator: start Weekend Dash, open Berlin, fly, arrive, stamp, and landscape layout all work. No Duo simulator yet (it comes with Xcode 27.1).
+- TestFlight set-up done: display name "Viaggi", export-compliance flag (no non-exempt encryption), category Board Games, privacy manifest (no tracking or data collection), app icon (plane and train joined by an arc, from Gary's sketch; drawn by `tools/make-icon.swift`).
+- ViaggiKit loads its JSON from the bundle root: a folder called "Resources" inside the package bundle breaks iOS code signing.
+- Build 1 (version 1.0) uploaded to App Store Connect on 29 November 2026. Upload: archive with `-allowProvisioningUpdates`, then `xcodebuild -exportArchive` (method app-store-connect, destination upload) run with `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, because MacPorts rsync breaks the copy step. Each new upload needs a higher build number (`CURRENT_PROJECT_VERSION`).
+- Not yet in the native app: training coach, passport page art, Routes tab, travel agent, diary, clock styles, sounds, journal and streaks, StoreKit, Game Center.
+
 ### Next steps (Phase 2 onwards)
-1. Create the Xcode app project (`ios/Viaggi`), universal, using the ViaggiKit package.
+1. ~~Create the Xcode app project~~ (done, see above).
 2. Screens: map with MapKit (pins, route map, travel animation), departure board, passport and stamps, clock faces, modals (night, missed, left without stamp, out of money, end), splash and training coach. iPad: map and board side by side; iPhone: stacked.
 3. StoreKit 2: free tier, "Europe" unlock, "Rail & Ferry Europe" pack, Family Sharing, restore purchases.
 4. Game Center leaderboards (daily challenge, no-time-limit times) and iCloud sync of progress.
