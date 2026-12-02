@@ -7,6 +7,7 @@ import ViaggiKit
 struct StationClock: View {
     let tz: String
     let ms: Millis
+    var size: CGFloat = 72
 
     var body: some View {
         let p = local(tz, ms)
@@ -41,7 +42,7 @@ struct StationClock: View {
                 hand(Double(p.min) / 60 * 2 * .pi, 0.66, r * 0.05)
                 ctx.fill(circle(r * 0.06), with: .color(.black))
             }
-            .frame(width: 72, height: 72)
+            .frame(width: size, height: size)
             .shadow(color: night ? .orange.opacity(0.8) : .black.opacity(0.2), radius: night ? 6 : 2)
             Text(fmtTime(tz, ms)).font(.system(.headline, design: .monospaced))
             Text(p.h < 12 ? "MORNING" : p.h < 18 ? "AFTERNOON" : p.h < 22 ? "EVENING" : "NIGHT")

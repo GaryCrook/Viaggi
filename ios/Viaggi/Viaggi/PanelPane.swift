@@ -5,6 +5,7 @@ import ViaggiKit
 
 struct PanelPane: View {
     @Environment(AppModel.self) private var model
+    var compact = false
 
     var body: some View {
         let g = model.game!
@@ -27,15 +28,15 @@ struct PanelPane: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(placeLabel(g).uppercased()).font(.caption.weight(.bold)).foregroundStyle(Palette.accent)
-                        Text(c.name).font(.system(size: 34, design: .serif))
+                        Text(c.name).font(.system(size: compact ? 26 : 34, design: .serif))
                         Text("\(fmtDay(c.tz, model.travelling?.clock ?? g.clock)) · local time").font(.subheadline).foregroundStyle(Palette.ink2)
                     }
                     Spacer()
-                    StationClock(tz: model.travelling?.to.tz ?? c.tz, ms: model.travelling?.clock ?? g.clock)
+                    StationClock(tz: model.travelling?.to.tz ?? c.tz, ms: model.travelling?.clock ?? g.clock, size: compact ? 52 : 72)
                 }
                 .padding(.horizontal, 16)
 
-                PassportStrip().padding(.horizontal, 16)
+                if !compact { PassportStrip().padding(.horizontal, 16) }
 
                 HStack(spacing: 8) {
                     Button { model.stamp() } label: {
@@ -59,6 +60,8 @@ struct PanelPane: View {
                 .disabled(model.travelling != nil)
 
                 DepartureBoard()
+                // On small screens the stamps come after the board, which is what you need first.
+                if compact { PassportStrip().padding(.horizontal, 16).padding(.bottom, 12) }
             }
             .padding(.top, 8)
         }
@@ -124,6 +127,8 @@ struct DepartureBoard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.board, in: UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18))
+        // Keep row highlights inside the board, not out under a side strip or the Dynamic Island.
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18))
         .disabled(model.travelling != nil)
     }
 

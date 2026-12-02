@@ -86,20 +86,36 @@ struct HUD: View {
             pill("TIME LEFT", fmtDur(left), warn: left < 8 * 60)
             pill("BUDGET LEFT", money(g.remaining), warn: Double(g.remaining) < Double(g.challenge.budget) * 0.15)
             pill("STAMPS", "\(g.challenge.targets.filter(g.collected.contains).count)/\(g.challenge.targets.count)")
-            Spacer()
-            Button { model.sheet = .menu } label: { Label("Menu", systemImage: "line.3.horizontal").font(.subheadline.weight(.semibold)) }
-                .buttonStyle(.bordered).background(Palette.card, in: Capsule())
+            Spacer(minLength: 4)
+            ViewThatFits(in: .horizontal) {
+                menuButton(Label("Menu", systemImage: "line.3.horizontal"))
+                menuButton(Image(systemName: "line.3.horizontal").accessibilityLabel("Menu"))
+            }
         }
         .padding(10)
+        // The bar sits over the map, so it stops growing at very large text sizes,
+        // which keeps the figures whole and on screen.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private func menuButton(_ label: some View) -> some View {
+        Button { model.sheet = .menu } label: { label.font(.subheadline.weight(.semibold)).lineLimit(1) }
+            .buttonStyle(.bordered).background(Palette.card, in: Capsule()).fixedSize()
+            .accessibilityShowsLargeContentViewer { Label("Menu", systemImage: "line.3.horizontal") }
     }
 
     private func pill(_ label: String, _ value: String, warn: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label).font(.system(size: 9, weight: .semibold)).foregroundStyle(Palette.ink2)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            // Shrink rather than wrap or run off the screen (narrow phones, large text sizes).
             Text(value).font(.system(.subheadline, design: .monospaced).weight(.semibold)).foregroundStyle(warn ? Palette.accent : Palette.ink)
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: 10))
+        // The bar's text size is capped, so a long press shows the figure enlarged.
+        .accessibilityShowsLargeContentViewer { Text("\(label.capitalized): \(value)") }
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line))
     }
 }
