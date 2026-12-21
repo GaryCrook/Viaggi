@@ -7,13 +7,16 @@ struct PanelPane: View {
     @Environment(AppModel.self) private var model
     let game: Game
     var compact = false
+    @State private var scroll = ScrollPosition(edge: .top)
+
+    init(game: Game, compact: Bool = false) { self.game = game; self.compact = compact }
 
     var body: some View {
         let g = game
         let _ = model.revision
-        let c = g.here, plan = g.visitPlan(), hotel = g.hotelCost()
+        let c = g.here
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 12, pinnedViews: [.sectionHeaders]) {
                 if let latest = g.news.last {
                     HStack(alignment: .top, spacing: 8) {
                         Text("NEWS").font(.caption2.monospaced().weight(.bold)).foregroundStyle(Palette.amber)
@@ -39,34 +42,49 @@ struct PanelPane: View {
 
                 if !compact { PassportStrip(game: game).padding(.horizontal, 16) }
 
-                HStack(spacing: 8) {
-                    Button { model.stamp() } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(c.emoji) Get passport stamped").font(.subheadline.weight(.semibold))
-                            Text(plan.why ?? "\(fmtDur(Double(plan.mins))) · \(money(plan.cost))").font(.caption)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                    }
-                    .buttonStyle(.borderedProminent).disabled(plan.why != nil)
-                    Button { model.sheet = .night } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("🛏 Stay the night").font(.subheadline.weight(.semibold))
-                            Text("Hotel \(money(hotel.total)) · wake at 06:00").font(.caption)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                    }
-                    .buttonStyle(.bordered)
+                // The two buttons stick to the top once you scroll down the board.
+                Section {
+                    DepartureBoard(game: game)
+                    // On small screens the stamps come after the board, which is what you need first.
+                    if compact { PassportStrip(game: game).padding(.horizontal, 16).padding(.bottom, 12) }
+                } header: {
+                    actions(g)
                 }
-                .padding(.horizontal, 16)
-                .disabled(model.travelling != nil)
-
-                DepartureBoard(game: game)
-                // On small screens the stamps come after the board, which is what you need first.
-                if compact { PassportStrip(game: game).padding(.horizontal, 16).padding(.bottom, 12) }
             }
             .padding(.top, 8)
         }
+        .scrollPosition($scroll)
+        // Arriving somewhere new starts its page from the top, not where the last board was left.
+        .onChange(of: g.city) { scroll.scrollTo(edge: .top) }
         .background(Palette.paper)
+    }
+
+    /// Get your passport stamped, or stay the night.
+    private func actions(_ g: Game) -> some View {
+        let plan = g.visitPlan(), hotel = g.hotelCost()
+        return HStack(spacing: 8) {
+            Button { model.stamp() } label: {
+                actionLabel("\(g.here.emoji) Get passport stamped", plan.why ?? "\(fmtDur(Double(plan.mins))) · \(money(plan.cost))")
+            }
+            .buttonStyle(.borderedProminent).disabled(plan.why != nil)
+            Button { model.sheet = .night } label: {
+                actionLabel("🛏 Stay the night", "Hotel \(money(hotel.total)) · wake at 06:00")
+            }
+            .buttonStyle(.bordered)
+        }
+        .disabled(model.travelling != nil)
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(Palette.paper)  // the board slides underneath
+    }
+
+    private func actionLabel(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.subheadline.weight(.semibold))
+            Text(detail).font(.caption2)
+        }
+        .lineLimit(1).minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func placeLabel(_ g: Game) -> String {

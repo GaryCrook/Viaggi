@@ -37,9 +37,7 @@ struct MapPane: View {
                     let onRoute = c.id == hub || reached[c.id] != nil
                     // Airport codes keep a busy route map readable; cities on your list keep their names.
                     let short = !key && c.id != hub && g.world.modes.contains(.air)
-                    let name = short ? c.apt : c.name
-                    let label = reached[c.id].map { "\(name) \(nextTime($0, routes))" } ?? name
-                    Annotation(label, coordinate: coord(c), anchor: .center) {
+                    Annotation(short ? c.apt : c.name, coordinate: coord(c), anchor: .center) {
                         Button { model.tapCity(c.id) } label: {
                             pin(c, wanted: wanted.contains(c.id), done: g.collected.contains(c.id),
                                 home: c.id == g.challenge.home, here: c.id == g.city)
@@ -88,6 +86,7 @@ struct MapPane: View {
     }
 
     /// The next departure in the tapped city's local time, with the day if it is not today.
+    /// Read out by VoiceOver only: as map labels the times hid the map.
     private func nextTime(_ s: AppModel.Spoke, _ routes: AppModel.RouteMap?) -> String {
         guard let tz = routes?.hub.tz else { return "" }
         let time = fmtTime(tz, s.next)

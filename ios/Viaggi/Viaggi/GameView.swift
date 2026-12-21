@@ -1,6 +1,7 @@
 // The game screen. On wide screens (iPad, and the iPhone Duo opened sideways)
 // the map and the board sit side by side like the pages of a book; on narrow
-// screens (iPhone, and the Duo folded) the map sits above the board.
+// screens (iPhone, and the Duo folded) the map sits above the board, with a
+// handle between them to share out the space.
 import SwiftUI
 import ViaggiKit
 
@@ -11,6 +12,15 @@ struct GameView: View {
     let game: Game
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.verticalSizeClass) private var heightClass
+    /// The map's share of the height, as last dragged; 0 means the usual size. The open Duo
+    /// has its own, so resizing it folded does not move the split off the hinge.
+    @AppStorage("mapShare") private var mapShare = 0.0
+    @AppStorage("mapShareHinge") private var mapShareHinge = 0.0
+    /// Map height while the handle is being dragged, and when the drag began.
+    @State private var liveHeight: CGFloat?
+    @State private var dragStart: CGFloat?
+
+    init(game: Game) { self.game = game }
 
     var body: some View {
         @Bindable var model = model
@@ -37,9 +47,27 @@ struct GameView: View {
                     let fullHeight = geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
                     let fullWidth = geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing
                     let onHinge = widthClass == .regular && fullWidth < 720 && fullHeight > 900 && fullHeight < 1000
-                    let mapHeight = onHinge ? fullHeight / 2 - geo.safeAreaInsets.top : geo.size.height * (small ? 0.3 : 0.4)
+                    let usual = onHinge ? fullHeight / 2 - geo.safeAreaInsets.top : geo.size.height * (small ? 0.3 : 0.4)
+                    let share = onHinge ? mapShareHinge : mapShare
+                    let mapHeight = fit(liveHeight ?? (share > 0 ? geo.size.height * share : usual), in: geo.size.height)
                     VStack(spacing: 0) {
                         MapPane(game: game).frame(height: mapHeight)
+                        MapHandle()
+                            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                                .onChanged { drag in
+                                    let from = dragStart ?? mapHeight
+                                    dragStart = from
+                                    liveHeight = fit(from + drag.translation.height, in: geo.size.height)
+                                }
+                                .onEnded { _ in
+                                    if let h = liveHeight { save(h / geo.size.height, onHinge: onHinge) }
+                                    liveHeight = nil; dragStart = nil
+                                })
+                            .onTapGesture(count: 2) { save(0, onHinge: onHinge) }
+                            .accessibilityAdjustableAction { direction in
+                                let step: CGFloat = direction == .increment ? 40 : -40
+                                save(fit(mapHeight + step, in: geo.size.height) / geo.size.height, onHinge: onHinge)
+                            }
                         PanelPane(game: game, compact: small)
                     }
                 }
@@ -51,5 +79,27 @@ struct GameView: View {
                 .presentationDetents([.medium, .large])
                 .interactiveDismissDisabled(sheet == .night || sheet == .end)
         }
+    }
+
+    /// Keeps the map big enough for its bar and leaves room for the board.
+    private func fit(_ height: CGFloat, in total: CGFloat) -> CGFloat {
+        let least: CGFloat = 120
+        return min(max(height, least), max(least, total - 220))
+    }
+
+    private func save(_ share: CGFloat, onHinge: Bool) {
+        if onHinge { mapShareHinge = Double(share) } else { mapShare = Double(share) }
+    }
+}
+
+/// The bar between the map and the board: drag to resize, double-tap for the usual size.
+struct MapHandle: View {
+    var body: some View {
+        Capsule().fill(Palette.ink2.opacity(0.5)).frame(width: 44, height: 5)
+            .frame(maxWidth: .infinity).frame(height: 24)
+            .background(Palette.paper)
+            .contentShape(Rectangle())
+            .accessibilityElement()
+            .accessibilityLabel("Map size")
     }
 }
