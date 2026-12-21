@@ -5,10 +5,11 @@ import ViaggiKit
 
 struct PanelPane: View {
     @Environment(AppModel.self) private var model
+    let game: Game
     var compact = false
 
     var body: some View {
-        let g = model.game!
+        let g = game
         let _ = model.revision
         let c = g.here, plan = g.visitPlan(), hotel = g.hotelCost()
         ScrollView {
@@ -36,7 +37,7 @@ struct PanelPane: View {
                 }
                 .padding(.horizontal, 16)
 
-                if !compact { PassportStrip().padding(.horizontal, 16) }
+                if !compact { PassportStrip(game: game).padding(.horizontal, 16) }
 
                 HStack(spacing: 8) {
                     Button { model.stamp() } label: {
@@ -59,9 +60,9 @@ struct PanelPane: View {
                 .padding(.horizontal, 16)
                 .disabled(model.travelling != nil)
 
-                DepartureBoard()
+                DepartureBoard(game: game)
                 // On small screens the stamps come after the board, which is what you need first.
-                if compact { PassportStrip().padding(.horizontal, 16).padding(.bottom, 12) }
+                if compact { PassportStrip(game: game).padding(.horizontal, 16).padding(.bottom, 12) }
             }
             .padding(.top, 8)
         }
@@ -80,9 +81,11 @@ struct PanelPane: View {
 /// The cities on your list, stamped or not.
 struct PassportStrip: View {
     @Environment(AppModel.self) private var model
+    let game: Game
 
     var body: some View {
-        let g = model.game!
+        let g = game
+        let _ = model.revision
         HStack(spacing: 10) {
             ForEach(g.stampCities, id: \.self) { id in
                 let c = model.city(id), done = g.collected.contains(id), due = id == g.city && !done
@@ -106,9 +109,10 @@ struct PassportStrip: View {
 /// Departures from where you are, one row per destination; tap a row for every option today.
 struct DepartureBoard: View {
     @Environment(AppModel.self) private var model
+    let game: Game
 
     var body: some View {
-        let g = model.game!
+        let g = game
         let _ = model.revision
         let wanted = Set(g.stampCities.filter { !g.collected.contains($0) } + [g.challenge.home])
         let groups = grouped(g.board())
@@ -144,7 +148,7 @@ struct DepartureBoard: View {
     }
 
     private func row(_ group: Group, wanted: Bool) -> some View {
-        let g = model.game!, lead = group.lead, leg = lead.leg, dest = model.city(group.to)
+        let g = game, lead = group.lead, leg = lead.leg, dest = model.city(group.to)
         let dim = !lead.bookable && lead.tight == nil
         let status = lead.status == "cancelled" ? "CANCELLED · " : lead.status == "delayed" ? "DELAYED · " : lead.tight != nil ? "RUN FOR IT · " : lead.why == "late" ? "TOO LATE · " : ""
         return Button {
@@ -170,7 +174,7 @@ struct DepartureBoard: View {
     }
 
     private func option(_ r: BoardRow) -> some View {
-        let g = model.game!, to = model.city(r.leg.to)
+        let g = game, to = model.city(r.leg.to)
         var notes: [String] = []
         if r.status == "cancelled" { notes.append("Cancelled") }
         if r.status == "delayed" { notes.append("Delayed \(fmtDur(Double(r.dep - r.leg.dep) / Double(MIN)))") }

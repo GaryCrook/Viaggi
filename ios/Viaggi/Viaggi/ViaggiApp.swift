@@ -2,6 +2,7 @@
 // iPhone Duo's two screens). The game rules come from ViaggiKit, the Swift port
 // of the web prototype's engine, so both versions play identically.
 import SwiftUI
+import ViaggiKit
 
 @main
 struct ViaggiApp: App {
@@ -20,8 +21,8 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if model.game != nil {
-                GameView()
+            if let game = model.game {
+                GameView(game: game)
             } else {
                 HomeView()
             }

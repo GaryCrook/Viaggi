@@ -6,6 +6,9 @@ import ViaggiKit
 
 struct GameView: View {
     @Environment(AppModel.self) private var model
+    /// The journey on screen. Every view below is handed this rather than reading
+    /// `model.game`, which becomes nil while they are still closing.
+    let game: Game
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.verticalSizeClass) private var heightClass
 
@@ -21,8 +24,8 @@ struct GameView: View {
                     let full = geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing
                     let mapWidth = full < 1100 ? full / 2 - geo.safeAreaInsets.leading : geo.size.width - 480
                     HStack(spacing: 0) {
-                        MapPane().frame(width: mapWidth)
-                        PanelPane()
+                        MapPane(game: game).frame(width: mapWidth)
+                        PanelPane(game: game)
                     }
                 } else {
                     // Small upright screens (the Duo folded, smaller iPhones) give the board more
@@ -36,15 +39,15 @@ struct GameView: View {
                     let onHinge = widthClass == .regular && fullWidth < 720 && fullHeight > 900 && fullHeight < 1000
                     let mapHeight = onHinge ? fullHeight / 2 - geo.safeAreaInsets.top : geo.size.height * (small ? 0.3 : 0.4)
                     VStack(spacing: 0) {
-                        MapPane().frame(height: mapHeight)
-                        PanelPane(compact: small)
+                        MapPane(game: game).frame(height: mapHeight)
+                        PanelPane(game: game, compact: small)
                     }
                 }
             }
         }
         .background(Palette.paper)
         .sheet(item: $model.sheet) { sheet in
-            SheetView(sheet: sheet)
+            SheetView(sheet: sheet, game: game)
                 .presentationDetents([.medium, .large])
                 .interactiveDismissDisabled(sheet == .night || sheet == .end)
         }

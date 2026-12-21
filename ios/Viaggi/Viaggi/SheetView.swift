@@ -6,6 +6,7 @@ import ViaggiKit
 struct SheetView: View {
     @Environment(AppModel.self) private var model
     let sheet: Sheet
+    let game: Game
 
     var body: some View {
         ScrollView {
@@ -34,7 +35,7 @@ struct SheetView: View {
     // MARK: Screens
 
     @ViewBuilder private func stamp(_ id: String) -> some View {
-        let c = model.city(id), g = model.game!
+        let c = model.city(id), g = game
         let left = g.challenge.targets.filter { !g.collected.contains($0) }.count
         Text(c.emoji).font(.system(size: 64)).frame(maxWidth: .infinity)
         title(c.name).frame(maxWidth: .infinity)
@@ -45,7 +46,7 @@ struct SheetView: View {
     }
 
     @ViewBuilder private func night() -> some View {
-        let g = model.game!, c = g.here, h = g.hotelCost(), forced = g.isNight, broke = h.total > g.remaining
+        let g = game, c = g.here, h = g.hotelCost(), forced = g.isNight, broke = h.total > g.remaining
         title(forced ? "No more departures today" : "Stay the night in \(c.name)?")
         Text(forced ? "It is \(fmtTime(c.tz, g.clock)) in \(c.name) and nothing leaves before morning. You have been booked into a hotel."
                     : "It is only \(fmtTime(c.tz, g.clock)). You will lose the rest of today.")
@@ -67,7 +68,7 @@ struct SheetView: View {
 
     @ViewBuilder private func missed(_ info: String) -> some View {
         let parts = info.split(separator: "|"), no = String(parts.first ?? ""), lost = Int(parts.last ?? "") ?? 0
-        let g = model.game!
+        let g = game
         title("You missed it")
         Text("The doors closed on \(no) before you got there. You are still in \(g.here.name), and it is now \(fmtTime(g.here.tz, g.clock)).")
         Text("You had a standard ticket, so the fare is lost (\(money(lost))) and you need to buy a new ticket to travel on.")
@@ -76,7 +77,7 @@ struct SheetView: View {
     }
 
     @ViewBuilder private func left(_ id: String) -> some View {
-        let c = model.city(id), g = model.game!
+        let c = model.city(id), g = game
         title("You left \(c.name) without your stamp")
         Text("Doh! 🤦").font(.system(size: 44, weight: .heavy)).foregroundStyle(Palette.accent).frame(maxWidth: .infinity)
         Text("Your passport was not stamped in \(c.name). To complete the journey you will need to go back and get it. You are now in \(g.here.name).")
@@ -85,7 +86,7 @@ struct SheetView: View {
     }
 
     @ViewBuilder private func menu() -> some View {
-        let g = model.game!
+        let g = game
         title(g.challenge.name)
         Text("\(g.collected.count) of \(g.challenge.targets.count) stamps · \(money(g.remaining)) left").foregroundStyle(Palette.ink2)
         primary("Keep playing") { model.sheet = nil }
@@ -94,7 +95,7 @@ struct SheetView: View {
     }
 
     @ViewBuilder private func end() -> some View {
-        let g = model.game!, s = g.score(), ch = g.challenge
+        let g = game, s = g.score(), ch = g.challenge
         let heading = s.won ? (ch.isTraining ? "Training complete" : "Home with a full passport!")
             : g.over == .timeout ? "Out of time" : g.over == .broke ? "Out of money" : "Journey abandoned"
         title(heading)
